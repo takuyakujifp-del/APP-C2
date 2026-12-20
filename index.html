@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<!--
+  多子世帯支援制度 利用可能期間シミュレーター（アプリC）
+
+  更新履歴
+  index104（2026-12-20）入力内容を端末に一時保存するようにした
+    ・入力するたびに、きょうだいの入力内容をこの端末のブラウザ（localStorage）に自動で保存する。
+      次に開いたときは前回の入力を読み込み、①の上に「前回の入力を読み込みました（保存日時）」を出す。
+    ・保存するのは、年度・進路・進学後の状況・扶養延長期間だけ（お名前などは入力欄がないので保存されない）。
+    ・SAVE_DAYS（30日）を過ぎた保存は読み込まずに消す。
+    ・「入力を消す」ボタン：保存を消して、3人分の空の入力欄に戻す（確認の画面を出す）。
+      セミナー会場のパソコンなど、何人もが使う端末で前の方の入力が残らないようにするため。
+    ・保存できない環境（ブラウザの設定で保存が止められている場合など）では、保存せずに今までどおり動く。
+    ・計算は変えていない。
+
+  index103（2026-12-20）LINEのボタンの絵文字（🖼・💬）を自前のアイコン（SVG）に差し替えた
+    ・端末によって絵文字が白く塗られて崩れて見えたため（久慈さんのご指摘）。計算・動きは変えていない。
+
+  index102（2026-12-20）結果をLINEで送れるようにした
+    ・②結果確認に「結果をLINEで送る」のカードを追加（印刷のカードの上）。ボタンは2つ。
+      1. 「図を画像で送る」… きょうだい全員の図を画像（PNG）にして、スマホの共有画面を開く。
+         共有先からLINEを選ぶと画像を送れる（Web Share API）。
+         共有画面が使えない端末（パソコンのブラウザなど）では、画像を保存して案内を出す。
+      2. 「結果を文字で送る」… お子さまごとの利用できる時期の要約を入れた状態でLINEを開く
+         （LINE URLスキーム https://line.me/R/share?text=…）。送る相手を選んで送信するだけ。
+    ・画像は画面の図を写すのではなく、同じ計算結果から canvas に描き直している
+      （外部のライブラリを読み込まず、HTMLファイル1本で動くようにするため）。
+      配色・○×・ストライプ・「現在」の縦線は画面の図と同じ。下にお子さまごとの利用できる時期を添える。
+    ・計算は index101 と同じ（変えていない）。
+
+  index101（2026-12-20）ABC統合版（4-z206）のC部分の見た目に寄せて作り直した
+    ・参考にしたもの：APP-ABC-統合版4-z206_20261220_0950（入口C「多子世帯の認定期間だけ調べる」と ④多子判定）
+    ・ベース：index100_APP-C_③説明文を削除_20260912
+
+    久慈さんのご判断
+      1. 制度開始年度を 2024年度 → 2025年度 に変更（統合版フェーズ4-a と同じ）。
+         所得制限なく授業料等減免が満額になる多子世帯支援は令和7年度（2025年度）から。
+         2025年度より前の年度は「制度開始前」としてグレーで表示し、○を付けない。
+      2. 「対象のお子さま（何子目か）」の選択は入れない（旧Cと同じく、きょうだい全員を同じ扱いで表示）。
+      3. 入力欄とガントチャートの見た目は統合版に合わせる。
+      4. 印刷／PDFは統合版の印刷ページ（A4縦・1ページ5年度・作成日時入り）に合わせる。
+      5. 子の人数の入れ方は旧Cのまま（3人分の枠から始め、「◯子目以降を追加」で12人まで増やす）。
+         ※この点はご返答がなかったため、旧Cに合わせる方針から判断した。
+
+    変えたところ
+      ・画面全体の配色・ヘッダー・カード・ボタン・ステップのタブを統合版と同じ部品にした。
+        タブの色は統合版の入口Cと同じ橙（#b26a00）。
+      ・入力欄は統合版のきょうだいカード（cc-）と同じ。年度の下の「いま何年生くらいか」の見込み、
+        入力待ち／入力済のバッジも同じ。未入力の赤い表示は「結果確認へ」を押したあとだけ出す（統合版フェーズ4-k）。
+      ・図は統合版の「きょうだい全員の支援期間（年度別）」（ccg-）と同じ。現在の年度に青い縦線と「現在」。
+        旧Cの「全員を表示／1子／2子…」の切り替えタブは残した。
+      ・結果画面に「お子さまごとの利用できる時期」「入力したきょうだいの内容」の表を足した。
+      ・印刷：1ページ目〜＝きょうだい全員の表（5年度ずつ）、最後＝入力したきょうだいの内容。
+        ブラウザのメニューから印刷した場合も同じ中身になる。
+
+    計算（変えていないこと）
+      ・扶養が終わる年度（depEndYear）、扶養判定（isDependent）、在学判定、
+        前期＝2年前・後期＝1年前の12月31日時点の扶養人数で3人以上を判定（applicableInfo）は index100 と同じ。
+      ・変わるのは制度開始年度（2024→2025）による、2024年度の○の有無だけ。
+
+    外したもの（index100で非表示になっていたもの）
+      ・サンプル読込ボタン、現在年月の入力欄、結果画面の上の「多子世帯認定期間」パネル、
+        「その後、扶養に戻った年度」、高専・編入などの旧学歴モデルの残り（いずれも画面に出ていなかった）。
+
+  index100（2026-09-12）以前の履歴は index100 のファイルを参照
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多子世帯支援制度 利用可能期間シミュレーター</title>
+<style>
+  :root {
+    --navy: #0d1b2a;
+    --blue: #1a5fa8;
+    --sky: #3d8fd4;
+    --accent: #f0a500;
+    --success: #1daa72;
+    --light: #f4f7fb;
+    --white: #ffffff;
+    --gray: #8a9bb0;
+    --border: #d0dce8;
+    --text: #1b2a3b;
+    --text-light: #5a6e82;
+    --c-color: #b26a00;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans JP', "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    background: var(--light);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ---- ヘッダー（統合版と同じ部品。学校のロゴは載せない） ---- */
+  header.title-screen {
+    background: linear-gradient(135deg, #eef7e8 0%, #f8fbf4 50%, #e4f0d8 100%);
+    color: var(--text);
+    padding: 24px 20px 20px;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid #dbe8cf;
+  }
+  header.title-screen::before {
+    content: ''; position: absolute; top: -90px; right: -80px;
+    width: 300px; height: 300px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(127,179,55,0.16) 0%, rgba(127,179,55,0.06) 45%, rgba(127,179,55,0) 72%);
+  }
+  header.title-screen::after {
+    content: ''; position: absolute; left: -120px; bottom: -120px;
+    width: 320px; height: 320px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(172,209,112,0.14) 0%, rgba(172,209,112,0.04) 48%, rgba(172,209,112,0) 74%);
+  }
+  .header-inner { max-width: 860px; margin: 0 auto; position: relative; z-index: 1; }
+  .header-badge {
+    display: inline-block;
+    background: rgba(126,171,59,0.12); border: 1px solid rgba(126,171,59,0.28);
+    color: #5f8f21; font-size: 11px; font-weight: 700; letter-spacing: 1.6px;
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 12px;
+  }
+  header.title-screen h1 {
+    font-size: clamp(24px, 4.2vw, 36px); font-weight: 800; letter-spacing: -0.02em;
+    line-height: 1.25; margin-bottom: 8px; color: #4f7d1f;
+  }
+  header.title-screen h1 span { color: #7bb338; }
+  header.title-screen p { font-size: 14px; color: #5f6e4a; font-weight: 500; line-height: 1.8; }
+  .copyright { margin-top: 10px; font-size: 11px; color: #7e8b6a; letter-spacing: 0.03em; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 18px 16px 60px; }
+
+  /* ---- ステップのタブ（統合版の .b-bar／.b-tab。色は入口Cと同じ橙） ---- */
+  .b-bar {
+    position: sticky; top: 0; z-index: 60; background: #fff;
+    border-bottom: 2px solid var(--c-color); padding: 10px 0 8px; margin-bottom: 18px;
+  }
+  .b-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .b-tab {
+    flex: 0 0 auto; padding: 6px 14px; border-radius: 8px; background: #f1f5f9;
+    font-size: 12px; font-weight: 700; color: #5a6e82; cursor: pointer; white-space: nowrap;
+    text-align: center; border: none; font-family: inherit;
+  }
+  .b-tab .b-num { display: block; font-size: 13px; line-height: 1.2; opacity: .9; }
+  .b-tab.active { background: var(--c-color); color: #fff; }
+  .b-tab.done { background: rgba(178,106,0,0.13); color: var(--c-color); }
+  .b-section { display: none; }
+  .b-section.active { display: block; }
+  .section-subtitle {
+    font-size: 11px; font-weight: 500; color: var(--gray); letter-spacing: 1px;
+    margin-bottom: 16px; margin-top: 8px;
+  }
+
+  /* ---- カード・ボタン・案内 ---- */
+  .card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(13,27,42,0.04);
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700; color: var(--blue); letter-spacing: 0.5px;
+    margin-bottom: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .card-title::before {
+    content: ''; display: inline-block; width: 4px; height: 16px;
+    background: var(--blue); border-radius: 2px;
+  }
+  .info-box {
+    background: rgba(26,95,168,0.05); border: 1px solid rgba(26,95,168,0.15);
+    border-radius: 10px; padding: 14px 16px; font-size: 12.5px; color: var(--text-light);
+    line-height: 1.8;
+  }
+  .info-box strong { color: var(--blue); }
+  .year-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 10px; padding: 6px 12px; border-radius: 999px;
+    background: #eef4fb; border: 1px solid #cfe0f2; color: var(--blue);
+    font-size: 12.5px; font-weight: 700;
+  }
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; justify-content: flex-end; }
+  .btn {
+    padding: 12px 28px; border-radius: 9px; border: none; cursor: pointer;
+    font-size: 14px; font-family: inherit; font-weight: 600; transition: all 0.18s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--blue), var(--sky)); color: #fff;
+    box-shadow: 0 4px 14px rgba(26,95,168,0.28);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(26,95,168,0.38); }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-secondary { background: #fff; border: 1.5px solid var(--border); color: var(--text-light); }
+  .btn-secondary:hover { border-color: var(--sky); color: var(--blue); }
+  .btn-add { width: 100%; margin-top: 4px; }
+  .print-btn {
+    width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer;
+    background: #2563b0; color: #fff; font-size: 14px; font-weight: 700; font-family: inherit;
+  }
+  .draft-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #eaf6f0; border: 1px solid #bfe4d2; color: #0f5132; border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.7;
+  }
+  .draft-clear {
+    border: 1.5px solid #d5dde6; background: #fff; color: #a33127; border-radius: 8px;
+    padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap;
+  }
+  .draft-clear:hover { border-color: #f5c4bd; background: #fdecea; }
+  .draft-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px;
+    padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-light); line-height: 1.7; }
+  .share-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .share-btn {
+    width: 100%; padding: 13px 12px; border: none; border-radius: 8px; cursor: pointer;
+    background: #06c755; color: #fff; font-size: 14px; font-weight: 700; font-family: inherit; line-height: 1.5;
+  }
+  .share-btn.share-text { background: #fff; color: #06a047; border: 2px solid #06c755; }
+  .share-ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; }
+  .share-btn small { display: block; font-size: 11px; font-weight: 600; opacity: .9; }
+  @media (max-width: 560px) { .share-btns { grid-template-columns: 1fr; } }
+  .print-foot { font-size: 11px; color: #7a8a99; margin-top: 8px; line-height: 1.7; }
+  .small-note { font-size: 12px; color: var(--text-light); line-height: 1.8; margin-top: 10px; }
+
+  /* お知らせ（統合版の .step-lock-toast） */
+  .step-lock-toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(120px);
+    background: #d93025; color: #fff; padding: 12px 22px; border-radius: 30px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 6px 24px rgba(217,48,37,0.35);
+    z-index: 9999; max-width: calc(100% - 32px); text-align: center;
+    visibility: hidden;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), visibility 0s linear 0.3s;
+  }
+  .step-lock-toast.toast-ok { background: #0f7c52; box-shadow: 0 6px 24px rgba(15,124,82,0.35); }
+  .step-lock-toast.show {
+    transform: translateX(-50%) translateY(0); visibility: visible;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), visibility 0s;
+  }
+
+  /* ============================================================
+     きょうだいの入力欄（統合版 cc- と同じ）
+     ============================================================ */
+  .cc-child {
+    background: #fff; border: 2px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 14px; transition: border-color .15s, background .15s;
+  }
+  .cc-child.cc-incomplete { border-color: #f0c36d; background: #fffdf6; }
+  .cc-child.cc-complete { border-color: var(--success); background: #f5fbf8; }
+  .cc-child.cc-show-err.cc-incomplete { border-color: #d93025; background: #fffafa; }
+  .cc-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--border);
+  }
+  .cc-title { font-weight: 700; font-size: 15px; color: var(--navy); }
+  .cc-head-right { display: flex; align-items: center; gap: 8px; }
+  .cc-badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .cc-badge.cc-wait { background: #fdf1d8; color: #8a6314; }
+  .cc-badge.cc-done { background: #dff2e9; color: #0f7c52; }
+  .cc-remove {
+    border: 1px solid #f5c4bd; background: #fdecea; color: #a33127; border-radius: 999px;
+    font-size: 11px; font-weight: 700; padding: 3px 10px; cursor: pointer; font-family: inherit;
+  }
+  .cc-field { margin-bottom: 14px; }
+  .cc-field:last-child { margin-bottom: 0; }
+  .cc-field > label { display: block; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .cc-help { font-size: 12px; color: var(--gray); margin-bottom: 6px; line-height: 1.6; }
+  .cc-child select,
+  .cc-child input[type="number"] {
+    width: 100%; padding: 11px 12px;
+    font-size: 16px;           /* iOS Safariの自動ズーム防止（統合版と同じ） */
+    font-family: inherit; color: var(--text); background: #fff;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .cc-child select:focus,
+  .cc-child input[type="number"]:focus {
+    outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(26,95,168,.12);
+  }
+  .cc-child select.cc-placeholder { color: var(--gray); }
+  .cc-child.cc-show-err select.cc-placeholder { border-color: #d93025; box-shadow: 0 0 0 3px rgba(217,48,37,0.1); }
+  .cc-custom-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .cc-custom-row input { max-width: 120px; }
+  .cc-unit { font-size: 13px; color: var(--text-light); }
+  .cc-err { font-size: 12px; color: #c0392b; margin-top: 5px; display: none; font-weight: 600; }
+  .cc-err.show { display: block; }
+  .cc-err::before { content: "⚠ "; }
+  .cc-grade { margin-top: 6px; font-size: 12px; line-height: 1.7; color: var(--gray); }
+  .cc-grade.cc-grade-on {
+    color: #0f7c52; font-weight: 700; background: #eaf6f0; border: 1px solid #bfe4d2;
+    border-radius: 7px; padding: 6px 9px;
+  }
+  .cc-dep { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-light); line-height: 1.7; }
+  .cc-status { font-size: 13px; line-height: 1.7; padding: 12px 14px; border-radius: 10px; margin-top: 6px; }
+  .cc-status.cc-ng { background: #fdecea; color: #a33127; border: 1px solid #f5c4bd; }
+  .cc-status.cc-ok { background: #eaf6f0; color: #0f7c52; border: 1px solid #bfe4d2; }
+  .cc-status.cc-wait { background: #eef4fb; color: #1a3a5c; border: 1px solid #cfe0f2; }
+  @media (max-width: 560px) { .cc-child { padding: 13px; } }
+
+  /* ============================================================
+     きょうだい全員の支援期間の表（統合版 ccg- と同じ）
+       ○＝赤／×＝青、使える学期＝赤の斜めストライプ、進学前＝灰色の斜めストライプ、
+       判定時の子どもの人数が3人以上＝緑
+     ============================================================ */
+  .ccg-viewtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .ccg-viewtab {
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
+    font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 999px;
+    cursor: pointer; font-family: inherit;
+  }
+  .ccg-viewtab:hover { background: #eef2f7; }
+  .ccg-viewtab.active { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .ccg-viewtab.ccg-all { margin-right: 6px; }
+  .ccg-swipe { font-size: 11.5px; color: var(--gray); margin-bottom: 6px; }
+  .ccg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .ccg-grid { display: grid; width: max-content; border-top: 1px solid #b7d8b9; border-left: 1px solid #b7d8b9; }
+  .ccg-corner, .ccg-yhead {
+    background: #e8f5e9; color: #25643b; border-right: 1px solid #b7d8b9;
+    border-bottom: 2px solid #a5d6a7; padding: 10px 8px; font-size: 12px; font-weight: 900; text-align: center;
+  }
+  .ccg-corner { text-align: left; font-size: 13px; }
+  .ccg-ymain { font-size: 14px; font-weight: 900; line-height: 1.3; }
+  .ccg-ysub { font-size: 11px; color: #5f7d68; margin-top: 3px; font-weight: 700; }
+  .ccg-ynote { font-size: 10px; margin-top: 3px; color: #a85b12; font-weight: 700; }
+  .ccg-yhead.ccg-before { background: #eef1f5; color: #64748b; border-bottom-color: #cbd5e1; }
+  .ccg-rowlabel {
+    background: #fffdfd; border-right: 1px solid #f1d5db; border-bottom: 1px solid #f1d5db;
+    padding: 10px 9px; display: flex; flex-direction: column; justify-content: center; gap: 5px;
+  }
+  .ccg-countlabel {
+    background: #f8fafc; color: #334155; border-right: 1px solid #dbe3ee; border-bottom: 1px solid #dbe3ee;
+    font-size: 12.5px; font-weight: 900;
+  }
+  .ccg-rowtitle { font-size: 14px; font-weight: 900; color: #334155; }
+  .ccg-rowsub { font-size: 11px; color: #64748b; font-weight: 700; line-height: 1.5; }
+  .ccg-countcell {
+    display: grid; grid-template-columns: 1fr 1fr; background: #f8fafc;
+    border-right: 1px solid #dbe3ee; border-bottom: 1px solid #dbe3ee;
+  }
+  .ccg-countcell.ccg-before { background: #eef1f5; }
+  .ccg-counthalf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; }
+  .ccg-counthalf + .ccg-counthalf { border-left: 2px dashed #cbd5e1; }
+  .ccg-counthalf .ccg-term { font-size: 10.5px; font-weight: 900; color: #64748b; line-height: 1; }
+  .ccg-counthalf .ccg-num {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 48px;
+    padding: 5px 9px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff;
+    font-size: 13px; font-weight: 900; color: #334155; line-height: 1;
+  }
+  .ccg-counthalf.ccg-multi { background: #ecfdf3; }
+  .ccg-counthalf.ccg-multi .ccg-num { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .ccg-cell {
+    background: #fff; border-right: 1px solid #f1d5db; border-bottom: 1px solid #f1d5db;
+    padding: 0 0 6px; min-height: 96px; display: flex; flex-direction: column;
+  }
+  .ccg-halves { display: grid; grid-template-columns: 1fr 1fr; flex: 1; }
+  .ccg-half { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 3px; }
+  .ccg-half + .ccg-half { border-left: 2px dashed #94a3b8; }
+  .ccg-half .ccg-term { font-size: 10.5px; color: #334155; font-weight: 900; }
+  .ccg-half.ccg-pre {
+    background: repeating-linear-gradient(135deg,
+      rgba(107,114,128,.10), rgba(107,114,128,.10) 9px,
+      rgba(107,114,128,.02) 9px, rgba(107,114,128,.02) 18px);
+  }
+  .ccg-half.ccg-hit {
+    background: repeating-linear-gradient(45deg,
+      rgba(220,38,38,.26), rgba(220,38,38,.26) 9px,
+      rgba(220,38,38,.06) 9px, rgba(220,38,38,.06) 18px);
+  }
+  .ccg-o { font-size: 26px; font-weight: 900; color: #b91c1c; line-height: 1; }
+  .ccg-x { font-size: 24px; font-weight: 900; color: #2563eb; line-height: 1; }
+  .ccg-stage {
+    margin: 4px 7px 0; padding: 4px 8px; border-radius: 999px; background: #fff;
+    border: 1px solid #fecdd3; font-size: 11px; font-weight: 800; text-align: center; color: #334155;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ccg-dep { font-size: 11px; text-align: center; font-weight: 900; margin-top: 4px; }
+  .ccg-dep.ccg-on { color: #16a34a; }
+  .ccg-dep.ccg-off { color: #64748b; }
+  .ccg-cell.ccg-before { background: #fbfcfd; }
+  .ccg-cell.ccg-after { background: #fff; }
+  .ccg-cell.ccg-after .ccg-half + .ccg-half { border-left: none; }
+  .ccg-cell.ccg-after .ccg-stage { border: 2px solid #93c5fd; color: #2563eb; font-weight: 900; }
+  .ccg-yhead.ccg-now, .ccg-countcell.ccg-now, .ccg-cell.ccg-now { box-shadow: inset 3px 0 0 #2563eb; }
+  .ccg-yhead.ccg-now { position: relative; }
+  .ccg-yhead.ccg-now::after {
+    content: "現在"; position: absolute; top: 5px; right: 5px;
+    font-size: 9.5px; font-weight: 900; color: #25643b; background: #fff;
+    border: 1px solid #a5d6a7; border-radius: 999px; padding: 1px 6px;
+  }
+  .ccg-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .ccg-legend span {
+    display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 11px; background: #fff; color: #64748b; font-size: 12px;
+  }
+  .ccg-key {
+    width: 18px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.18);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 900; background: #fff; position: relative;
+  }
+  .ccg-key-o {
+    background: repeating-linear-gradient(45deg,
+      rgba(220,38,38,.26), rgba(220,38,38,.26) 9px,
+      rgba(220,38,38,.06) 9px, rgba(220,38,38,.06) 18px);
+  }
+  .ccg-key-pre {
+    background: repeating-linear-gradient(135deg,
+      rgba(107,114,128,.10), rgba(107,114,128,.10) 9px,
+      rgba(107,114,128,.02) 9px, rgba(107,114,128,.02) 18px);
+  }
+  .ccg-key-mark { color: #b91c1c; }
+  .ccg-key-x { color: #2563eb; }
+  .ccg-key-m { background: #16a34a; border-color: #16a34a; }
+  .ccg-key-after { border: 2px solid #93c5fd; }
+  .ccg-key-before { background: #eef1f5; border-color: #cbd5e1; }
+  .ccg-key-line::after {
+    content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; border-left: 2px dashed #94a3b8;
+  }
+  .ccg-key-now { border-color: #cbd5e1; }
+  .ccg-key-now::after {
+    content: ""; position: absolute; left: 2px; top: -1px; bottom: -1px; border-left: 3px solid #2563eb;
+  }
+  .ccg-range {
+    margin-top: 10px; font-size: 11.5px; color: var(--text-light); line-height: 1.7;
+    background: var(--light); border-radius: 8px; padding: 9px 11px;
+  }
+  @media (max-width: 560px) { .ccg-rowlabel, .ccg-cell { font-size: 11px; } }
+
+  /* ---- 結果：お子さまごとの時期・入力内容の表 ---- */
+  .c-kids-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .c-kids-t th, .c-kids-t td { border: 1px solid #d5dde6; padding: 7px 9px; text-align: left; vertical-align: top; line-height: 1.6; }
+  .c-kids-t th { background: #f1f5f9; font-weight: 700; color: #1a3a5c; white-space: nowrap; }
+  .c-kids-t .c-none { color: var(--gray); }
+  .c-kids-t .c-use { color: #0f7c52; font-weight: 700; }
+  .c-table-wrap { overflow-x: auto; }
+
+  .ver-foot { margin: 22px 0 8px; text-align: center; font-size: 11px; color: var(--gray); line-height: 1.8; }
+
+  @media (max-width: 560px) {
+    .card { padding: 18px 14px; }
+    .btn-row { flex-direction: column; gap: 10px; }
+    .btn { width: 100%; padding: 15px 20px; font-size: 15px; }
+    .c-kids-t { font-size: 12px; }
+  }
+
+  /* ============================================================
+     印刷（統合版の印刷ページと同じ作り）
+     画面とは別に #print-sheet に印刷用の中身を作り、印刷時はそれだけを出す。
+     ============================================================ */
+  #print-sheet { display: none; }
+  @media print {
+    body > *:not(#print-sheet) { display: none !important; }
+    #print-sheet { display: block !important; }
+    @page { margin: 14mm; }
+    body { background: #fff; }
+    .psheet { font-family: 'Noto Sans JP', sans-serif; color: #000; }
+    .psheet-p2 { break-before: page; page-break-before: always; }
+    .ptitle { font-size: 17px; font-weight: 900; margin-bottom: 6px; }
+    .pcond { font-size: 11px; color: #333; margin-bottom: 12px; }
+    .plead { font-size: 11px; margin-bottom: 10px; line-height: 1.7; }
+    .pfoot { margin-top: 14px; font-size: 10px; color: #333; line-height: 1.7; break-inside: avoid; page-break-inside: avoid; }
+    .pnote { font-size: 10px; color: #333; margin-top: 3px; line-height: 1.65; }
+
+    /* 表がA4の幅を超えて切れないように、見出し列72px＋5年度×120px（統合版フェーズ21と同じ） */
+    .ccg-scroll { overflow: visible !important; break-inside: avoid; page-break-inside: avoid; }
+    .ccg-grid { width: auto !important; grid-template-columns: 72px repeat(var(--ccg-cols, 5), 120px) !important; }
+    .ccg-grid, .ccg-grid *, .ccg-legend * {
+      -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+    }
+    .ccg-cell { min-height: 52px; }
+    .ccg-o { font-size: 15px; }
+    .ccg-x { font-size: 14px; }
+    .ccg-stage { font-size: 7px; margin: 2px 3px 0; padding: 2px 4px; }
+    .ccg-corner, .ccg-yhead { padding: 4px 3px; font-size: 8px; }
+    .ccg-ymain { font-size: 8.5px; }
+    .ccg-ysub, .ccg-ynote { font-size: 7px; }
+    .ccg-yhead.ccg-now::after { font-size: 6.5px; padding: 0 3px; top: 2px; right: 2px; }
+    .ccg-rowlabel { padding: 4px 4px; }
+    .ccg-rowtitle { font-size: 8.5px; }
+    .ccg-rowsub { font-size: 7px; }
+    .ccg-half { padding: 3px 1px; }
+    .ccg-half .ccg-term, .ccg-counthalf .ccg-term { font-size: 6.5px; }
+    .ccg-dep { font-size: 6.5px; }
+    .ccg-counthalf { padding: 3px 1px; }
+    .ccg-counthalf .ccg-num { font-size: 8px; padding: 1px 4px; min-width: 0; }
+    .ccg-countlabel { font-size: 8px; }
+    .ccg-legend { gap: 4px; margin-top: 8px; }
+    .ccg-legend span { font-size: 7.5px; padding: 2px 6px; gap: 4px; }
+    .ccg-range { font-size: 7.5px; }
+
+    .c-kids-t { font-size: 10px; }
+    .c-kids-t th, .c-kids-t td { border-color: #888; padding: 5px 7px; }
+    .c-kids-t th { background: #f0f0f0; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<header class="title-screen">
+  <div class="header-inner">
+    <div class="header-badge">MANABI SEED · MANY-CHILD HOUSEHOLD SUPPORT</div>
+    <h1>多子世帯支援制度 <span>利用可能期間シミュレーター</span></h1>
+    <p>きょうだいの進学・就職の予定から、多子世帯の支援（授業料等減免の満額）が使える期間を年度ごとに確認します。</p>
+    <div class="copyright">Copyright © MANABI SEED All Rights Reserved.</div>
+  </div>
+</header>
+
+<main>
+  <div class="b-bar">
+    <div class="b-tabs">
+      <button type="button" class="b-tab active" id="tab-1" onclick="APP.goStep(1)"><span class="b-num">①</span>お子さま情報入力</button>
+      <button type="button" class="b-tab" id="tab-2" onclick="APP.goStep(2)"><span class="b-num">②</span>結果確認</button>
+    </div>
+  </div>
+
+  <!-- ① お子さま情報入力 -->
+  <div class="b-section active" id="step-1">
+    <p class="section-subtitle">① お子さま情報入力</p>
+    <div class="draft-box" id="draft-box" style="display:none;"></div>
+
+    <div class="card">
+      <div class="card-title">はじめに</div>
+      <div class="info-box">
+        多子世帯の支援（所得制限のない授業料等減免の満額）は、<strong>生計維持者が扶養している子が3人以上</strong>のあいだ受けられます。
+        判定は、<strong>前期は2年前、後期は1年前の12月31日時点</strong>で扶養している子の人数で行います。
+        きょうだい全員の進学・就職の予定を、年齢が上のお子さまから順に入力してください。
+      </div>
+      <div class="year-badge" id="year-badge">現在の年度：計算中</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">きょうだいの進学・就職の予定</div>
+      <div id="cc-children"></div>
+      <button type="button" class="btn btn-secondary btn-add" id="add-child-btn" onclick="APP.addChild()">4子目以降を追加</button>
+      <div class="small-note">
+        ※最初の3人は基本枠です。4人目以降は追加・削除できます（12人まで）。<br>
+        ※全員の「大学等の入学年度（高卒就職等の年度）」と「進路」を選ぶと、結果確認へ進めます。
+      </div>
+      <div class="cc-status cc-wait" id="cc-status"></div>
+      <div class="draft-note" id="draft-note">
+        <span>入力内容は、この端末のブラウザに一時保存されます（30日間）。次に開いたときに続きから入力できます。<br>共用のパソコンでは、使い終わったら「入力を消す」を押してください。</span>
+        <button type="button" class="draft-clear" onclick="APP.clearDraft()">入力を消す</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" onclick="APP.goResult()">次へ：結果確認 →</button>
+    </div>
+  </div>
+
+  <!-- ② 結果確認 -->
+  <div class="b-section" id="step-2">
+    <p class="section-subtitle">② 結果確認</p>
+    <div id="result-area"></div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" onclick="APP.goStep(1)">← お子さま情報入力へ戻る</button>
+    </div>
+  </div>
+
+  <div class="ver-foot">アプリC index104（2026-12-20 20:50）　入力内容を端末に一時保存するようにした版</div>
+</main>
+
+<div class="step-lock-toast" id="toast"></div>
+<div id="print-sheet" aria-hidden="true"></div>
+
+<script>
+var APP = (function () {
+  'use strict';
+
+  /* ======================================================================
+     定数
+     ====================================================================== */
+  var MIN_SELECT_YEAR = 2020;   // 医学部など在学期間が長い上のお子さまを入れるため2020年から
+  var MAX_SELECT_YEAR = 2045;
+  var MIN_CHILDREN = 3;
+  var MAX_CHILDREN = 12;
+
+  /* index101：2024 → 2025（統合版フェーズ4-a と同じ）。
+     所得制限なく授業料等減免が満額になる多子世帯支援は令和7年度（2025年度）から。 */
+  var SUPPORT_START_YEAR = 2025;
+  var MAX_DEPENDENT_YEARS = 30;    // index96：扶養年数の上限
+  var CUSTOM_YEARS_MIN = 6;        // index96：扶養延長期間は6年以上が自由入力
+  var POST_GRAD_CUSTOM_MIN = 5;    // index98：進学後の状況は5年以上が自由入力
+
+  var YEARS_MARGIN_AFTER = 0;      // index88
+  var MIN_YEARS_TO_SHOW  = 1;      // index91
+  var ABS_MAX_YEARS_TO_SHOW = 50;  // index90
+
+  /* 印刷：1ページに載せる年度の数（統合版フェーズ21と同じ5年度。A4縦） */
+  var PRINT_YEARS_PER_PAGE = 5;
+
+  /* 結果の図の既定の表示（'all'＝全員／'single'＝1人ずつ）。index86 と同じく全員 */
+  var GANTT_DEFAULT_VIEW_MODE = 'all';
+
+  /* 進路（index93〜97 と同じ11種類） */
+  var PATHS = {
+    univ4:{label:'4年制大学', years:4, stagePrefix:'大学', usable:true},
+    univ6:{label:'6年制大学', years:6, stagePrefix:'大学', usable:true},
+    junior2:{label:'短大2年', years:2, stagePrefix:'短大', usable:true},
+    junior3:{label:'短大3年', years:3, stagePrefix:'短大', usable:true},
+    voc1:{label:'専門1年', years:1, stagePrefix:'専門', usable:true},
+    voc2:{label:'専門2年', years:2, stagePrefix:'専門', usable:true},
+    voc3:{label:'専門3年', years:3, stagePrefix:'専門', usable:true},
+    voc4:{label:'専門4年', years:4, stagePrefix:'専門', usable:true},
+    job:{label:'就職（扶養外）', years:0, stagePrefix:'就職', usable:false},
+    otherTemp:{label:'その他（アルバイト・フリーター等で扶養継続）', years:0, stagePrefix:'その他', usable:false},
+    otherLifetime:{label:'諸事情により現在まで扶養継続', years:0, stagePrefix:'その他', usable:false, lifetime:true}
+  };
+  var NON_SCHOOL_PATHS = ['job', 'otherTemp', 'otherLifetime'];
+
+  function isSchoolPath(p){ return !!PATHS[p] && NON_SCHOOL_PATHS.indexOf(p) < 0; }
+  function pathLabel(p){ return PATHS[p] ? PATHS[p].label : ''; }
+  function pathDuration(p){ return PATHS[p] ? PATHS[p].years : 0; }
+  function stagePrefix(p){ return PATHS[p] ? PATHS[p].stagePrefix : ''; }
+  function pathUsable(p){ return !!(PATHS[p] && PATHS[p].usable); }
+  function pathLifetime(p){ return !!(PATHS[p] && PATHS[p].lifetime); }
+
+  /* ======================================================================
+     入力値の整え（index100 と同じ）
+     ====================================================================== */
+  function clampNumber(value, min, max, fallback){
+    var num = Number(value);
+    if(value === '' || value === null || value === undefined || !isFinite(num)) return fallback;
+    return Math.min(max, Math.max(min, num));
+  }
+  function sanitizeEntryYear(value){
+    var num = Number(value);
+    return (Number.isInteger(num) && num >= MIN_SELECT_YEAR && num <= MAX_SELECT_YEAR) ? num : null;
+  }
+  function sanitizeExtendYears(value){ return clampNumber(value, 1, MAX_DEPENDENT_YEARS, 1); }
+  function sanitizeCustomYears(value){ return clampNumber(value, CUSTOM_YEARS_MIN, MAX_DEPENDENT_YEARS, CUSTOM_YEARS_MIN); }
+  function sanitizePostGradSupport(value){
+    if(value === 'lifetime' || value === 'none') return value;
+    var n = Number(value);
+    return (Number.isInteger(n) && n >= 1 && n <= MAX_DEPENDENT_YEARS) ? n : 'none';
+  }
+  function readExtendYears(item){
+    var sel = item.querySelector('.cc-extendYears');
+    if(!sel) return 1;
+    if(sel.value === 'custom'){
+      var el = item.querySelector('.cc-extendYearsCustom');
+      return sanitizeCustomYears(el ? el.value : '');
+    }
+    return sanitizeExtendYears(sel.value);
+  }
+  function readPostGradSupport(item){
+    var sel = item.querySelector('.cc-postGradSupport');
+    if(!sel) return 'none';
+    if(sel.value === 'custom'){
+      var el = item.querySelector('.cc-postGradSupportCustom');
+      return clampNumber(el ? el.value : '', POST_GRAD_CUSTOM_MIN, MAX_DEPENDENT_YEARS, POST_GRAD_CUSTOM_MIN);
+    }
+    return sanitizePostGradSupport(sel.value);
+  }
+
+  /* ======================================================================
+     計算の中核（index100 と同じ。変えたのは SUPPORT_START_YEAR だけ）
+     ====================================================================== */
+
+  /* 扶養が終わる年度
+     ・就職（扶養外） … 入学・就職年度の前年度で終了
+     ・その他（アルバイト・フリーター等で扶養継続） … 前年度 ＋ 扶養延長期間
+     ・諸事情により現在まで扶養継続 … 生涯扶養（Infinity）
+     ・進学 … 入学年度 ＋ 修業年限 − 1 年度（＋卒業延期の年数） */
+  function depEndYear(entryYear, path, postGradSupport, extendYears){
+    if(postGradSupport === undefined) postGradSupport = 'none';
+    if(extendYears === undefined) extendYears = 1;
+    if(!entryYear || !path) return null;
+    if(path === 'otherLifetime') return Infinity;
+    if(path === 'otherTemp') return entryYear - 1 + sanitizeExtendYears(extendYears);
+    if(path === 'job') return entryYear - 1;
+    var base = entryYear + pathDuration(path) - 1;
+    var safe = sanitizePostGradSupport(postGradSupport);
+    if(safe === 'lifetime') return Infinity;
+    if(safe === 'none') return base;
+    return base + safe;
+  }
+  function inferredBirthYear(child){
+    if(!child || !child.entryYear) return null;
+    return child.entryYear - 18;   // 「何年4月入学予定者か」から逆算
+  }
+  function isBornByReferenceYear(child, year){
+    var b = inferredBirthYear(child);
+    return b != null && b <= year;
+  }
+  function isDependent(child, year){
+    if(child.depEndYear == null) return false;
+    if(!isBornByReferenceYear(child, year)) return false;
+    return year <= child.depEndYear;
+  }
+  function isEnrolledInEligibleSchool(child, year){
+    if(!child.entryYear || !child.path) return false;
+    return pathUsable(child.path) && year >= child.entryYear && year < child.entryYear + pathDuration(child.path);
+  }
+  function applicableInfo(child, year, calcInfo){
+    if(!calcInfo) return {spring:false, fall:false};
+    var enrolled = isEnrolledInEligibleSchool(child, year);
+    var inProgram = year >= SUPPORT_START_YEAR;   // 制度開始（2025年度）より前は対象にしない
+    return {
+      spring: inProgram && enrolled && isDependent(child, calcInfo.springRefYear) && calcInfo.springMulti,
+      fall:   inProgram && enrolled && isDependent(child, calcInfo.fallRefYear) && calcInfo.fallMulti
+    };
+  }
+  function buildPathInfo(path){
+    if(!path || !PATHS[path]) return null;
+    return { label: pathLabel(path), totalYears: pathDuration(path), usable: pathUsable(path), lifetime: pathLifetime(path) };
+  }
+  function getAutoStartYear(children){
+    var ys = children.map(function(c){ return c.entryYear; }).filter(Boolean);
+    return ys.length ? Math.min.apply(null, ys) : null;
+  }
+
+  /* 図と判定のもとになる年度表（index100 の buildSimulationModel と同じ） */
+  function buildSimulationModel(children){
+    var startYear = getAutoStartYear(children) || 2027;
+    var lastMeaningfulYear = startYear;
+    var hasLifetime = false;
+    children.forEach(function(child){
+      if(!child.entryYear) return;
+      var info = child.info;
+      var enrollEnd = child.entryYear + Math.max(info ? info.totalYears : 0, 1) - 1;
+      lastMeaningfulYear = Math.max(lastMeaningfulYear, enrollEnd);
+      if(isFinite(child.depEndYear)) lastMeaningfulYear = Math.max(lastMeaningfulYear, child.depEndYear);
+      else if(child.depEndYear === Infinity) hasLifetime = true;
+    });
+    var rawYears = lastMeaningfulYear + YEARS_MARGIN_AFTER - startYear + 1;
+    var yearsToShow = Math.min(Math.max(rawYears, MIN_YEARS_TO_SHOW), ABS_MAX_YEARS_TO_SHOW);
+    var years = [], refYears = [], i;
+    for(i = 0; i < yearsToShow; i++) years.push(startYear + i);
+    for(i = 0; i < yearsToShow + 2; i++) refYears.push(startYear - 2 + i);
+    var depCountMap = new Map(refYears.map(function(y){
+      return [y, children.filter(function(c){ return isDependent(c, y); }).length];
+    }));
+    var calc = years.map(function(year){
+      var sc = depCountMap.get(year - 2) || 0;
+      var fc = depCountMap.get(year - 1) || 0;
+      return { academicYear: year, springRefYear: year - 2, fallRefYear: year - 1,
+               springCount: sc, fallCount: fc, springMulti: sc >= 3, fallMulti: fc >= 3 };
+    });
+    return { startYear: startYear, hasLifetime: hasLifetime, years: years, depCountMap: depCountMap, calc: calc };
+  }
+
+  /* お子さま1人分の、制度が使える学期の一覧 */
+  function usableTerms(child, model){
+    var terms = [];
+    model.calc.forEach(function(info){
+      var hit = applicableInfo(child, info.academicYear, info);
+      if(hit.spring) terms.push({year: info.academicYear, half: 0});
+      if(hit.fall)   terms.push({year: info.academicYear, half: 1});
+    });
+    return terms;
+  }
+
+  /* ======================================================================
+     表示用の言い回し
+     ====================================================================== */
+  function warekiYear(y){
+    if(y >= 2019){ var a = y - 2018; return '令和' + (a === 1 ? '元' : a); }
+    if(y >= 1989){ var b = y - 1988; return '平成' + (b === 1 ? '元' : b); }
+    return '';
+  }
+  /* 現在の年度。4月以降はその年、1〜3月は前年（index100 と同じ） */
+  function getAcademicBaseYear(){
+    var now = new Date();
+    return (now.getMonth() + 1 >= 4) ? now.getFullYear() : now.getFullYear() - 1;
+  }
+  function currentDisplayMonthText(){
+    var now = new Date();
+    return now.getFullYear() + '年' + (now.getMonth() + 1) + '月';
+  }
+  function getGradeTextFromEntryYear(entryYear){
+    var diff = entryYear - getAcademicBaseYear();
+    var map = { 1:'高校3年生', 2:'高校2年生', 3:'高校1年生', 4:'中学3年生', 5:'中学2年生', 6:'中学1年生',
+                7:'小学6年生', 8:'小学5年生', 9:'小学4年生', 10:'小学3年生', 11:'小学2年生', 12:'小学1年生' };
+    if(map[diff]) return map[diff];
+    if(diff === 0) return '高校卒業と同年想定';
+    if(diff < 0) return '高校卒業' + Math.abs(diff) + '年後想定';
+    var age = 18 - diff;
+    return '未就学児（' + (age < 0 ? '出生前' : age + '歳児') + '）';
+  }
+  function getGradeEstimateText(entryYear){
+    var g = getGradeTextFromEntryYear(entryYear);
+    if(g === '高校卒業と同年想定') return '高校卒業と同年の見込み';
+    if(g.indexOf('高校卒業') === 0 && g.slice(-4) === '年後想定') return g.replace('想定', 'の見込み');
+    return g + 'の見込み';
+  }
+  function getGradeTextWithPath(entryYear, path){
+    var diff = getAcademicBaseYear() - entryYear;
+    if(diff < 0 || !path || !PATHS[path]) return getGradeEstimateText(entryYear);
+    if(path === 'otherLifetime') return diff === 0 ? 'その他（扶養継続）の見込み' : '扶養継続の見込み';
+    if(path === 'otherTemp') return '扶養延長' + (diff + 1) + '年目の見込み';
+    var dur = pathDuration(path), prefix = stagePrefix(path);
+    if(dur === 0) return diff === 0 ? pathLabel(path) + '（今年度）の見込み' : '就職済み（' + diff + '年前）の見込み';
+    if(diff < dur) return prefix + (diff + 1) + '年生（在学中）の見込み';
+    return prefix + '卒業済み（卒業後' + (diff - dur + 1) + '年）の見込み';
+  }
+
+  /* その年度に何をしているか（index100 schoolStageLabel と同じ考え方） */
+  function stageLabel(child, year){
+    if(!child.entryYear || !child.path) return '';
+    var diff = year - child.entryYear;
+    if(diff >= 0){
+      if(child.path === 'job') return diff === 0 ? '就職（扶養外）' : '卒業後';
+      if(child.path === 'otherLifetime') return diff === 0 ? 'その他（扶養継続）' : '扶養継続';
+      if(child.path === 'otherTemp'){
+        var idx = diff + 1;
+        return (idx <= sanitizeExtendYears(child.extendYears)) ? ('扶養延長' + idx + '年目') : '卒業後';
+      }
+      var dur = pathDuration(child.path);
+      var safe = sanitizePostGradSupport(child.postGradSupport);
+      var extra = (safe === 'lifetime') ? 9999 : (safe === 'none' ? 0 : Number(safe));
+      if(diff < dur) return stagePrefix(child.path) + (diff + 1) + '年';
+      var postIdx = diff - dur + 1;
+      if(extra > 0 && postIdx <= extra) return '修業年限終了後扶養' + postIdx + '年目';
+      return '卒業後';
+    }
+    var before = child.entryYear - year;
+    var back = { 1:'高校3年', 2:'高校2年', 3:'高校1年', 4:'中学3年', 5:'中学2年', 6:'中学1年',
+                 7:'小学6年', 8:'小学5年', 9:'小学4年', 10:'小学3年', 11:'小学2年', 12:'小学1年' };
+    if(back[before]) return back[before];
+    var age = 18 - before;
+    return age < 0 ? '出生前' : '未就学児・' + age + '歳';
+  }
+  function termText(t){ return t.year + '年度 ' + (t.half === 0 ? '前期' : '後期'); }
+  /* 学期の一覧を、続いている区間ごとにまとめる（例：2027年度 前期 〜 2029年度 後期） */
+  function termRanges(terms){
+    var out = [], start = null, prev = null;
+    terms.forEach(function(t){
+      var k = t.year * 2 + t.half;
+      if(prev !== null && k === prev + 1){ prev = k; return; }
+      if(start !== null) out.push([start, prev]);
+      start = k; prev = k;
+    });
+    if(start !== null) out.push([start, prev]);
+    return out.map(function(r){
+      var a = {year: Math.floor(r[0] / 2), half: r[0] % 2}, b = {year: Math.floor(r[1] / 2), half: r[1] % 2};
+      return r[0] === r[1] ? termText(a) : termText(a) + ' 〜 ' + termText(b);
+    });
+  }
+  function formatYearsFromSemesters(n){
+    var y = n / 2;
+    return Number.isInteger(y) ? y + '年間' : '約' + y.toFixed(1) + '年間';
+  }
+  function depText(child){
+    if(child.depEndYear === Infinity) return '生涯扶養想定';
+    if(child.depEndYear == null) return '—';
+    return child.depEndYear + '年度まで扶養想定';
+  }
+  function settingText(c){
+    if(c.path === 'otherTemp') return '扶養延長 ' + c.extendYears + '年';
+    if(c.path && isSchoolPath(c.path)){
+      if(c.postGradSupport === 'none') return '修業年限で卒業';
+      if(Number(c.postGradSupport) > 0) return c.postGradSupport + '年卒業延期';
+    }
+    return '—';
+  }
+  function esc(v){
+    return String(v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; });
+  }
+
+  /* ======================================================================
+     画面（入力欄）。統合版のきょうだいカード（cc-）と同じ作り
+     ====================================================================== */
+  var nextTried = false;     // 「結果確認へ」を押したか（押すまでは未入力でも赤くしない。統合版フェーズ4-k）
+  var step = 1;
+  var viewMode = GANTT_DEFAULT_VIEW_MODE;
+  var viewIndex = 0;
+
+  function $(id){ return document.getElementById(id); }
+  function childItems(){
+    var box = $('cc-children');
+    return box ? Array.prototype.slice.call(box.querySelectorAll('.cc-child')) : [];
+  }
+
+  function pathOptionsHTML(){
+    var h = '<option value="" selected disabled hidden>例：4年制大学</option>';
+    h += '<optgroup label="進学">';
+    ['univ4','univ6','junior2','junior3','voc1','voc2','voc3','voc4'].forEach(function(k){
+      h += '<option value="' + k + '">' + PATHS[k].label + '</option>';
+    });
+    h += '</optgroup><optgroup label="進学以外">';
+    NON_SCHOOL_PATHS.forEach(function(k){ h += '<option value="' + k + '">' + PATHS[k].label + '</option>'; });
+    h += '</optgroup>';
+    return h;
+  }
+  function exampleYear(idx){
+    var base = getAcademicBaseYear() + 1;
+    return Math.min(base + idx * 2, MAX_SELECT_YEAR);
+  }
+  function yearOptionsHTML(idx){
+    var ex = exampleYear(idx);
+    var h = '<option value="" selected disabled hidden>例：' + ex + '年4月（' + currentDisplayMonthText() + ' ' + getGradeEstimateText(ex) + '）</option>';
+    for(var y = MIN_SELECT_YEAR; y <= MAX_SELECT_YEAR; y++) h += '<option value="' + y + '">' + y + '年4月</option>';
+    return h;
+  }
+
+  function childCardHTML(idx){
+    return '' +
+      '<div class="cc-child cc-incomplete">' +
+        '<div class="cc-head">' +
+          '<div class="cc-title">' + (idx + 1) + '子</div>' +
+          '<div class="cc-head-right">' +
+            '<div class="cc-badge cc-wait">入力待ち</div>' +
+            '<button type="button" class="cc-remove" style="display:none;">この兄弟を削除</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cc-field">' +
+          '<label>大学等の入学年度（高卒就職等の年度）</label>' +
+          '<div class="cc-help">※大学進学・専門学校・就職などの年度を入力してください</div>' +
+          '<select class="cc-entryYear cc-placeholder">' + yearOptionsHTML(idx) + '</select>' +
+          '<div class="cc-grade"></div>' +
+          '<div class="cc-err cc-err-entry">年度を選択してください</div>' +
+        '</div>' +
+        '<div class="cc-field">' +
+          '<label>進路</label>' +
+          '<div class="cc-help">※進学先・就職・その他の状況から選択してください</div>' +
+          '<select class="cc-path cc-placeholder">' + pathOptionsHTML() + '</select>' +
+          '<div class="cc-err cc-err-path">進路を選択してください</div>' +
+        '</div>' +
+        '<div class="cc-field cc-postgrad-group" style="display:none;">' +
+          '<label>大学等へ進学後の状況（予定）</label>' +
+          '<select class="cc-postGradSupport">' +
+            '<option value="none">修業年限で卒業（扶養終了）</option>' +
+            '<option value="1">1年卒業延期</option>' +
+            '<option value="2">2年卒業延期</option>' +
+            '<option value="3">3年卒業延期</option>' +
+            '<option value="4">4年卒業延期</option>' +
+            '<option value="custom">5年以上延期は年数を入力</option>' +
+          '</select>' +
+          '<div class="cc-custom-row cc-postGradCustomRow" style="display:none;">' +
+            '<input class="cc-postGradSupportCustom" type="number" inputmode="numeric" min="5" max="30" step="1" placeholder="5以上">' +
+            '<span class="cc-unit">年</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cc-field cc-extend-group" style="display:none;">' +
+          '<label>扶養延長期間</label>' +
+          '<div class="cc-help">※「その他（アルバイト・フリーター等で扶養継続）」を選んだ場合、扶養が続く年数を選択してください（6年以上は年数を入力）</div>' +
+          '<select class="cc-extendYears">' +
+            '<option value="1">1年</option><option value="2">2年</option><option value="3">3年</option>' +
+            '<option value="4">4年</option><option value="5">5年</option>' +
+            '<option value="custom">6年以上（年数を入力）</option>' +
+          '</select>' +
+          '<div class="cc-custom-row cc-extendCustomRow" style="display:none;">' +
+            '<input class="cc-extendYearsCustom" type="number" inputmode="numeric" min="6" max="30" step="1" placeholder="6以上">' +
+            '<span class="cc-unit">年</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cc-dep" style="display:none;"></div>' +
+      '</div>';
+  }
+
+  /* 進路に応じて、追加の入力欄を出し入れする（index100 togglePostSupportFields 相当） */
+  function toggleFields(item){
+    var path = item.querySelector('.cc-path').value;
+    var showSchool = isSchoolPath(path);
+    var showExtend = (path === 'otherTemp');
+    item.querySelector('.cc-postgrad-group').style.display = showSchool ? '' : 'none';
+    item.querySelector('.cc-extend-group').style.display = showExtend ? '' : 'none';
+    item.querySelector('.cc-postGradCustomRow').style.display =
+      (showSchool && item.querySelector('.cc-postGradSupport').value === 'custom') ? '' : 'none';
+    item.querySelector('.cc-extendCustomRow').style.display =
+      (showExtend && item.querySelector('.cc-extendYears').value === 'custom') ? '' : 'none';
+  }
+
+  function readChild(item, idx){
+    var entryYear = sanitizeEntryYear(item.querySelector('.cc-entryYear').value);
+    var pv = item.querySelector('.cc-path').value;
+    var path = PATHS[pv] ? pv : '';
+    var pg = readPostGradSupport(item);
+    var ex = readExtendYears(item);
+    return { order: idx + 1, entryYear: entryYear, path: path, info: buildPathInfo(path),
+             postGradSupport: pg, extendYears: ex, depEndYear: depEndYear(entryYear, path, pg, ex) };
+  }
+  function getChildren(){ return childItems().map(readChild); }
+  function missingList(children){
+    var m = [];
+    children.forEach(function(c, i){ if(!c.entryYear || !c.path) m.push((i + 1) + '子'); });
+    return m;
+  }
+
+  /* 入力状態に合わせて枠の色・バッジ・見込みの表示を更新する */
+  /* ======================================================================
+     index104：端末への一時保存（localStorage）
+     ====================================================================== */
+  var STORAGE_KEY = 'manabiseed_appC_tashi_draft_v1';   // ほかのアプリと混ざらない名前
+  var SAVE_DAYS = 30;
+  var draftReady = false;    // 読み込みが終わるまでは保存しない（空の欄で上書きしないため）
+
+  function storage(){
+    try { var ls = window.localStorage; var k = '__t'; ls.setItem(k, '1'); ls.removeItem(k); return ls; }
+    catch(e){ return null; }
+  }
+  function collectDraft(){
+    return childItems().map(function(it){
+      return {
+        e: it.querySelector('.cc-entryYear').value,
+        p: it.querySelector('.cc-path').value,
+        pg: it.querySelector('.cc-postGradSupport').value,
+        pgc: it.querySelector('.cc-postGradSupportCustom').value,
+        ex: it.querySelector('.cc-extendYears').value,
+        exc: it.querySelector('.cc-extendYearsCustom').value
+      };
+    });
+  }
+  function hasAnyInput(list){
+    return list.some(function(c){ return c.e || c.p; });
+  }
+  function saveDraft(){
+    if(!draftReady) return;
+    var ls = storage(); if(!ls) return;
+    var kids = collectDraft();
+    try {
+      if(!hasAnyInput(kids) && kids.length <= MIN_CHILDREN) ls.removeItem(STORAGE_KEY);   // 何も入っていなければ保存しない
+      else ls.setItem(STORAGE_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), kids: kids }));
+    } catch(e){}
+  }
+  function loadDraft(){
+    var ls = storage(); if(!ls) return null;
+    try {
+      var d = JSON.parse(ls.getItem(STORAGE_KEY) || 'null');
+      if(!d || d.v !== 1 || !Array.isArray(d.kids)) return null;
+      if(Date.now() - d.savedAt > SAVE_DAYS * 86400000){ ls.removeItem(STORAGE_KEY); return null; }   // 30日を過ぎたら消す
+      return d;
+    } catch(e){ return null; }
+  }
+  function setVal(el, v){
+    if(!el || v === undefined || v === null || v === '') return;
+    if(el.tagName === 'SELECT' && !el.querySelector('option[value="' + v + '"]')) return;   // ありえない値は入れない
+    el.value = v;
+  }
+  function applyDraft(d){
+    var kids = d.kids.slice(0, MAX_CHILDREN);
+    while(childItems().length < Math.max(kids.length, MIN_CHILDREN)) addChild();
+    childItems().forEach(function(it, i){
+      var k = kids[i]; if(!k) return;
+      setVal(it.querySelector('.cc-entryYear'), k.e);
+      setVal(it.querySelector('.cc-path'), k.p);
+      setVal(it.querySelector('.cc-postGradSupport'), k.pg);
+      if(k.pgc) it.querySelector('.cc-postGradSupportCustom').value = String(clampNumber(k.pgc, POST_GRAD_CUSTOM_MIN, MAX_DEPENDENT_YEARS, POST_GRAD_CUSTOM_MIN));
+      setVal(it.querySelector('.cc-extendYears'), k.ex);
+      if(k.exc) it.querySelector('.cc-extendYearsCustom').value = String(sanitizeCustomYears(k.exc));
+      toggleFields(it);
+    });
+  }
+  function showDraftBox(savedAt){
+    var box = $('draft-box');
+    var d = new Date(savedAt);
+    box.innerHTML = '<span>前回（' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) +
+      '）の入力を読み込みました。続きから入力できます。</span>' +
+      '<button type="button" class="draft-clear" onclick="APP.clearDraft()">入力を消して最初から</button>';
+    box.style.display = '';
+  }
+  function clearDraft(){
+    var ok = true;
+    try { ok = window.confirm('入力した内容をすべて消して、最初からにします。よろしいですか？'); } catch(e){ ok = true; }
+    if(!ok) return;
+    var ls = storage(); if(ls){ try { ls.removeItem(STORAGE_KEY); } catch(e){} }
+    draftReady = false;
+    $('cc-children').innerHTML = '';
+    nextTried = false;
+    viewMode = GANTT_DEFAULT_VIEW_MODE; viewIndex = 0;
+    for(var i = 0; i < MIN_CHILDREN; i++) addChild();
+    draftReady = true;
+    $('draft-box').style.display = 'none';
+    showStep(1);
+    showToast('入力を消しました。この端末に保存されていた内容も消えています', true);
+  }
+
+  function refreshCards(){
+    childItems().forEach(function(item, idx){
+      var c = readChild(item, idx);
+      var done = !!(c.entryYear && c.path);
+      item.classList.toggle('cc-complete', done);
+      item.classList.toggle('cc-incomplete', !done);
+      item.classList.toggle('cc-show-err', nextTried && !done);
+
+      var badge = item.querySelector('.cc-badge');
+      badge.className = 'cc-badge ' + (done ? 'cc-done' : 'cc-wait');
+      badge.textContent = done ? depText(c) : '入力待ち';
+
+      var entryEl = item.querySelector('.cc-entryYear');
+      var pathEl = item.querySelector('.cc-path');
+      entryEl.classList.toggle('cc-placeholder', !entryEl.value);
+      pathEl.classList.toggle('cc-placeholder', !pathEl.value);
+      item.querySelector('.cc-err-entry').classList.toggle('show', nextTried && !c.entryYear);
+      item.querySelector('.cc-err-path').classList.toggle('show', nextTried && !c.path);
+
+      var grade = item.querySelector('.cc-grade');
+      if(c.entryYear){
+        var text = c.path ? getGradeTextWithPath(c.entryYear, c.path) : getGradeEstimateText(c.entryYear);
+        grade.className = 'cc-grade cc-grade-on';
+        grade.textContent = c.entryYear + '年4月（' + currentDisplayMonthText() + ' 現在は' + text + '）';
+      }else{
+        var ex = exampleYear(idx);
+        grade.className = 'cc-grade';
+        grade.textContent = '※例：' + ex + '年4月（' + currentDisplayMonthText() + ' ' + getGradeEstimateText(ex) + '）';
+      }
+
+      var dep = item.querySelector('.cc-dep');
+      if(done){
+        dep.style.display = '';
+        dep.textContent = c.entryYear + '年4月に ' + pathLabel(c.path) + ' へ進む想定です。簡易判定では ' +
+          (c.depEndYear === Infinity ? '生涯' : c.depEndYear + '年度まで') + '扶養として扱います。';
+      }else{
+        dep.style.display = 'none';
+      }
+    });
+    refreshStatus();
+    saveDraft();   // index104：入力のたびに端末へ一時保存
+  }
+
+  function refreshStatus(){
+    var box = $('cc-status');
+    var children = getChildren();
+    var miss = missingList(children);
+    if(miss.length){
+      box.className = 'cc-status ' + (nextTried ? 'cc-ng' : 'cc-wait');
+      box.innerHTML = '未入力：' + miss.join('・') + '<br>全員の年度と進路を選ぶと、多子世帯の支援を使える期間を計算します。';
+      return;
+    }
+    box.className = 'cc-status cc-ok';
+    box.innerHTML = 'きょうだい ' + children.length + '人分の入力が終わりました。「次へ：結果確認」で図をご確認ください。';
+  }
+
+  function bindItem(item){
+    var rerender = function(){ toggleFields(item); refreshCards(); };
+    Array.prototype.forEach.call(item.querySelectorAll('select, input'), function(el){
+      el.addEventListener('change', rerender);
+      if(el.tagName === 'INPUT') el.addEventListener('input', rerender);
+    });
+    item.querySelector('.cc-remove').addEventListener('click', function(){
+      if(childItems().length <= MIN_CHILDREN) return;
+      item.remove();
+      renumber();
+      refreshCards();
+    });
+  }
+
+  function renumber(){
+    var items = childItems();
+    items.forEach(function(item, idx){
+      item.querySelector('.cc-title').textContent = (idx + 1) + '子';
+      item.querySelector('.cc-remove').style.display = (idx < MIN_CHILDREN) ? 'none' : '';
+    });
+    var btn = $('add-child-btn');
+    var n = items.length;
+    btn.disabled = n >= MAX_CHILDREN;
+    btn.textContent = (n >= MAX_CHILDREN) ? MAX_CHILDREN + '子目まで追加済み' : (n + 1) + '子目以降を追加';
+  }
+
+  function addChild(){
+    var box = $('cc-children');
+    var n = childItems().length;
+    if(n >= MAX_CHILDREN) return;
+    box.insertAdjacentHTML('beforeend', childCardHTML(n));
+    var item = childItems()[n];
+    bindItem(item);
+    toggleFields(item);
+    renumber();
+    refreshCards();
+  }
+
+  /* ======================================================================
+     画面の切り替え
+     ====================================================================== */
+  var toastTimer = null;
+  function showToast(msg, ok){
+    var t = $('toast');
+    t.innerHTML = msg;
+    t.classList.toggle('toast-ok', !!ok);   // index102：案内（緑）とエラー（赤）を分ける
+    t.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2800);
+  }
+  function scrollTop(){
+    try { window.scrollTo({top: 0, behavior: 'smooth'}); } catch(e){ window.scrollTo(0, 0); }
+  }
+
+  function isComplete(){ return missingList(getChildren()).length === 0; }
+
+  function goResult(){
+    nextTried = true;
+    refreshCards();
+    if(!isComplete()){
+      showToast('⚠ 未入力の項目があります（' + missingList(getChildren()).join('・') + '）');
+      var first = document.querySelector('.cc-child.cc-incomplete select.cc-placeholder');
+      if(first){ try { first.scrollIntoView({behavior: 'smooth', block: 'center'}); } catch(e){} }
+      return false;
+    }
+    var t = $('toast'); if(t) t.classList.remove('show');   // 前回の「未入力」のお知らせを消す
+    showStep(2);
+    return true;
+  }
+
+  function goStep(n){
+    if(n === 2){ goResult(); return; }
+    showStep(1);
+  }
+
+  function showStep(n){
+    step = n;
+    [1, 2].forEach(function(s){
+      $('step-' + s).classList.toggle('active', s === n);
+      var t = $('tab-' + s);
+      t.classList.remove('active', 'done');
+      if(s === n) t.classList.add('active');
+      else if(s < n) t.classList.add('done');
+    });
+    if(n === 2) renderResult();
+    scrollTop();
+  }
+
+  /* ======================================================================
+     きょうだい全員の支援期間の表（統合版 buildGanttHTML と同じ。対象のお子さまの強調は外した）
+       opts.from / opts.count … その範囲の年度だけ描く（印刷のページ分け用）
+       opts.only            … この番号（0始まり）のお子さまの行だけ描く（1人ずつ表示）
+     ====================================================================== */
+  function buildGanttHTML(children, opts){
+    opts = opts || {};
+    var model = buildSimulationModel(children);
+    var years = model.years, calc = model.calc;
+    if(typeof opts.from === 'number' && typeof opts.count === 'number'){
+      years = years.slice(opts.from, opts.from + opts.count);
+      calc = calc.slice(opts.from, opts.from + opts.count);
+    }
+    var nowYear = getAcademicBaseYear();
+    var h = '<div class="ccg-scroll' + (opts.forPrint ? ' ccg-print' : '') + '">';
+    h += '<div class="ccg-grid" style="--ccg-cols:' + years.length +
+         ';grid-template-columns:140px repeat(' + years.length + ', 128px)">';
+
+    h += '<div class="ccg-corner">きょうだい / 年度</div>';
+    years.forEach(function(y){
+      var before = y < SUPPORT_START_YEAR;
+      h += '<div class="ccg-yhead' + (before ? ' ccg-before' : '') + (y === nowYear ? ' ccg-now' : '') + '">' +
+             '<div class="ccg-ymain">' + y + '年度</div>' +
+             '<div class="ccg-ysub">' + warekiYear(y) + '年度</div>' +
+             (before ? '<div class="ccg-ynote">制度開始前</div>' : '') +
+           '</div>';
+    });
+
+    h += '<div class="ccg-rowlabel ccg-countlabel">判定時の子どもの人数</div>';
+    calc.forEach(function(info){
+      var before = info.academicYear < SUPPORT_START_YEAR;
+      h += '<div class="ccg-countcell' + (before ? ' ccg-before' : '') + (info.academicYear === nowYear ? ' ccg-now' : '') + '">' +
+             '<div class="ccg-counthalf' + (!before && info.springMulti ? ' ccg-multi' : '') + '">' +
+               '<span class="ccg-term">前期</span><span class="ccg-num">' + info.springCount + '人</span></div>' +
+             '<div class="ccg-counthalf' + (!before && info.fallMulti ? ' ccg-multi' : '') + '">' +
+               '<span class="ccg-term">後期</span><span class="ccg-num">' + info.fallCount + '人</span></div>' +
+           '</div>';
+    });
+
+    children.forEach(function(child, idx){
+      if(typeof opts.only === 'number' && opts.only !== idx) return;
+      h += '<div class="ccg-rowlabel">' +
+             '<div class="ccg-rowtitle">' + (idx + 1) + '子</div>' +
+             '<div class="ccg-rowsub">' + (child.entryYear ? child.entryYear + '年4月' : '未入力') +
+               ' / ' + esc(child.info ? child.info.label : '') + '</div>' +
+           '</div>';
+      years.forEach(function(y, yi){
+        var info = calc[yi];
+        var hit = applicableInfo(child, y, info);
+        var stage = stageLabel(child, y);
+        var dep = isDependent(child, y);
+        var inSchool = isEnrolledInEligibleSchool(child, y);
+        var preEntry = child.entryYear ? (y < child.entryYear) : false;
+        var after = (stage === '卒業後');
+        var before = y < SUPPORT_START_YEAR;
+        var cls = 'ccg-cell' + (before ? ' ccg-before' : '') + (after ? ' ccg-after' : '') + (y === nowYear ? ' ccg-now' : '');
+        function half(isHit, term){
+          var mark = '';
+          if(!after && isHit) mark = '<span class="ccg-o">○</span>';
+          else if(!after && inSchool) mark = '<span class="ccg-x">×</span>';
+          return '<div class="ccg-half' + (preEntry ? ' ccg-pre' : '') + (!after && isHit ? ' ccg-hit' : '') + '">' +
+                   (after ? '' : '<span class="ccg-term">' + term + '</span>') + mark + '</div>';
+        }
+        h += '<div class="' + cls + '">' +
+               '<div class="ccg-halves">' + half(hit.spring, '前期') + half(hit.fall, '後期') + '</div>' +
+               '<div class="ccg-stage">' + esc(stage) + '</div>' +
+               '<div class="ccg-dep ' + (dep ? 'ccg-on' : 'ccg-off') + '">' + (dep ? '扶養中' : '扶養外') + '</div>' +
+             '</div>';
+      });
+    });
+    h += '</div></div>';
+
+    if(!opts.noLegend){
+      h += '<div class="ccg-legend">' +
+             '<span><i class="ccg-key ccg-key-o"></i>制度が利用できる期間</span>' +
+             '<span><i class="ccg-key ccg-key-pre"></i>進学前の期間</span>' +
+             '<span><i class="ccg-key ccg-key-after"></i>卒業後</span>' +
+             '<span><i class="ccg-key ccg-key-before"></i>制度開始前（' + SUPPORT_START_YEAR + '年度より前）</span>' +
+             '<span><i class="ccg-key ccg-key-line"></i>左＝前期／右＝後期</span>' +
+             '<span><i class="ccg-key ccg-key-mark">○</i>制度利用可能</span>' +
+             '<span><i class="ccg-key ccg-key-x">×</i>進学中だが制度対象外</span>' +
+             '<span><i class="ccg-key ccg-key-m"></i>判定時の子どもが3人以上</span>' +
+             '<span><i class="ccg-key ccg-key-now"></i>現在の年度（' + nowYear + '年度）</span>' +
+           '</div>';
+      h += '<div class="ccg-range">表示範囲：' + years[0] + '年度 〜 ' + years[years.length - 1] + '年度（' + years.length +
+           '年分）　／　前期は2年前、後期は1年前の12月31日時点の扶養人数で判定します。' +
+           (model.hasLifetime ? '<br>生涯扶養のお子さまは扶養の終わりが決まらないため、表示範囲の計算からは除いています。' : '') +
+           '</div>';
+    }
+    return h;
+  }
+  function yearCount(children){ return buildSimulationModel(children).years.length; }
+
+  /* お子さまごとの利用できる時期の表 */
+  function periodTableHTML(children){
+    var model = buildSimulationModel(children);
+    var rows = '';
+    children.forEach(function(c, i){
+      var terms = usableTerms(c, model);
+      var cell;
+      if(!pathUsable(c.path)) cell = '<span class="c-none">進学以外のため対象外</span>';
+      else if(!terms.length) cell = '<span class="c-none">表示期間中はありません</span>';
+      else cell = '<span class="c-use">' + termRanges(terms).join('<br>') + '</span>（' + terms.length + '学期・' + formatYearsFromSemesters(terms.length) + '）';
+      rows += '<tr><td>' + (i + 1) + '子</td><td>' + esc(pathLabel(c.path)) + '</td><td>' + depText(c) + '</td><td>' + cell + '</td></tr>';
+    });
+    return '<div class="c-table-wrap"><table class="c-kids-t"><thead><tr><th>きょうだい</th><th>進路</th><th>扶養</th><th>制度が使えそうな時期</th></tr></thead><tbody>' +
+           rows + '</tbody></table></div>';
+  }
+
+  /* 入力したきょうだいの内容の表（統合版 kidsTableHtml から「対象」を外したもの） */
+  function kidsTableHTML(children){
+    var rows = '';
+    children.forEach(function(c, i){
+      rows += '<tr><td>' + (i + 1) + '子</td>' +
+        '<td>' + (c.entryYear ? c.entryYear + '年4月（' + warekiYear(c.entryYear) + '年度）' : '未入力') + '</td>' +
+        '<td>' + (c.info ? esc(c.info.label) : '未入力') + '</td>' +
+        '<td>' + settingText(c) + '</td></tr>';
+    });
+    return '<div class="c-table-wrap"><table class="c-kids-t"><thead><tr><th>きょうだい</th><th>入学・就職の年度</th><th>進路</th><th>進学後・扶養の設定</th></tr></thead><tbody>' +
+           rows + '</tbody></table></div>';
+  }
+
+  /* ======================================================================
+     ② 結果確認
+     ====================================================================== */
+  function renderResult(){
+    var host = $('result-area');
+    var children = getChildren();
+    if(!isComplete()){
+      host.innerHTML = '<div class="card"><div class="info-box">先に ① で、きょうだい全員の年度と進路を入力してください。</div></div>';
+      return;
+    }
+    if(viewIndex >= children.length) viewIndex = 0;
+
+    var tabs = '<div class="ccg-viewtabs">' +
+      '<button type="button" class="ccg-viewtab ccg-all' + (viewMode === 'all' ? ' active' : '') + '" onclick="APP.setView(\'all\')">全員を表示</button>';
+    children.forEach(function(c, i){
+      tabs += '<button type="button" class="ccg-viewtab' + (viewMode === 'single' && viewIndex === i ? ' active' : '') +
+              '" onclick="APP.setView(' + i + ')">' + (i + 1) + '子</button>';
+    });
+    tabs += '</div>';
+
+    var html = '';
+    html += '<div class="card"><div class="card-title">きょうだい全員の支援期間（年度別）</div>' +
+      tabs +
+      '<div class="ccg-swipe">← 横にスクロールして確認 →</div>' +
+      buildGanttHTML(children, viewMode === 'single' ? {only: viewIndex} : {}) +
+      '<div class="small-note">※就職・その他（アルバイト・フリーター等）・現在まで扶養継続のお子さまは、判定時の子どもの人数には数えますが、制度利用可能期間としては表示しません。</div>' +
+      '</div>';
+
+    html += '<div class="card"><div class="card-title">お子さまごとの利用できる時期</div>' +
+      periodTableHTML(children) +
+      '<div class="small-note">※入力していただいた進学・就職の年度と進路にもとづく簡易判定です。実際の判定は在学校を通じて日本学生支援機構（JASSO）から通知されます。</div>' +
+      '</div>';
+
+    html += '<div class="card"><div class="card-title">入力したきょうだいの内容</div>' + kidsTableHTML(children) + '</div>';
+
+    html += '<div class="card"><div class="card-title">結果をLINEで送る</div>' +
+      '<div class="share-btns">' +
+        '<button type="button" class="share-btn" onclick="APP.shareImage()"><svg class="share-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4.5 18l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>図を画像で送る<small>スマホの共有画面からLINEを選びます</small></button>' +
+        '<button type="button" class="share-btn share-text" onclick="APP.shareText()"><svg class="share-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17H10l-4.5 3.5V17H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 9.5h10M7 12.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>結果を文字で送る<small>利用できる時期の要約をLINEで送ります</small></button>' +
+      '</div>' +
+      '<div class="print-foot">※「図を画像で送る」は、スマートフォン（iPhone・Android）で使えます。パソコンなど共有画面が使えない場合は、画像を保存しますので、LINEのトークで画像を選んで送ってください。<br>' +
+      '※どちらも、送る相手はLINEの画面で選びます。このアプリから自動で送られることはありません。</div>' +
+      '</div>';
+
+    html += '<div class="card"><div class="card-title">この結果を印刷する</div>' +
+      '<button type="button" class="print-btn" onclick="APP.print()">🖨 印刷／PDFで保存</button>' +
+      '<div class="print-foot">1ページ目から<strong>きょうだい全員の年度別の表</strong>（1ページに5年度ずつ）、最後に<strong>入力したきょうだいの内容</strong>が印刷されます。' +
+      '用紙はA4縦です。印刷画面で「PDFとして保存」を選ぶとPDFになります。' +
+      '<br>※ブラウザの印刷画面で「背景のグラフィック」をオンにすると、色分けがそのまま印刷されます。</div>' +
+      '</div>';
+
+    host.innerHTML = html;
+  }
+
+  /* ======================================================================
+     index102：結果をLINEで送る
+     ====================================================================== */
+  function childSummaryLine(c, i, model){
+    var head = (i + 1) + '子（' + (c.entryYear ? c.entryYear + '年4月' : '未入力') + '・' + pathLabel(c.path) + '）';
+    if(!pathUsable(c.path)) return head + '：進学以外のため対象外';
+    var terms = usableTerms(c, model);
+    if(!terms.length) return head + '：表示期間中はありません';
+    return head + '：' + termRanges(terms).join('、') + '（' + terms.length + '学期・' + formatYearsFromSemesters(terms.length) + '）';
+  }
+
+  /* LINEに送る文章 */
+  function buildShareText(children){
+    var model = buildSimulationModel(children);
+    var d = new Date();
+    var lines = ['【多子世帯支援 利用可能期間の試算】',
+                 '作成日：' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日',
+                 '扶養している子：' + children.length + '人', ''];
+    children.forEach(function(c, i){ lines.push(childSummaryLine(c, i, model)); });
+    lines.push('');
+    lines.push('※前期は2年前、後期は1年前の12月31日時点で扶養している子の人数で判定した簡易試算です。最終的な結果は在学校を通じて日本学生支援機構（JASSO）から通知されます。');
+    return lines.join('\n');
+  }
+
+  function shareText(){
+    var children = getChildren();
+    if(!isComplete()){ showToast('⚠ 先に①で、きょうだい全員の年度と進路を入力してください'); return; }
+    var url = 'https://line.me/R/share?text=' + encodeURIComponent(buildShareText(children));
+    var w = window.open(url, '_blank');
+    if(!w) window.location.href = url;   // ポップアップが止められた場合
+  }
+
+  /* ---- 図を canvas に描く（画面の図と同じ配色） ---- */
+  var IMG_FONT = '"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo","Noto Sans JP",sans-serif';
+  function rrect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function stripes(ctx, x, y, w, h, dark, light, dir){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = light; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = dark; ctx.lineWidth = 9 / Math.SQRT2 * 1.4;
+    for(var k = -h - 18; k < w + h + 18; k += 18){
+      ctx.beginPath();
+      if(dir > 0){ ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); }
+      else { ctx.moveTo(x + k, y); ctx.lineTo(x + k + h, y + h); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function text(ctx, str, x, y, size, color, weight, align){
+    ctx.font = (weight || 700) + ' ' + size + 'px ' + IMG_FONT;
+    ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+  }
+  function fitText(ctx, str, maxW, size, weight){
+    ctx.font = (weight || 700) + ' ' + size + 'px ' + IMG_FONT;
+    if(ctx.measureText(str).width <= maxW) return str;
+    while(str.length > 1 && ctx.measureText(str + '…').width > maxW) str = str.slice(0, -1);
+    return str + '…';
+  }
+  function pill(ctx, cx, cy, w, h, label, border, color, bg, bw){
+    rrect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = bw || 1; ctx.strokeStyle = border; ctx.stroke();
+    text(ctx, fitText(ctx, label, w - 12, 12, 800), cx, cy + 1, 12, color, 800, 'center');
+  }
+
+  function drawResultImage(children){
+    var model = buildSimulationModel(children);
+    var years = model.years, calc = model.calc;
+    var nowYear = getAcademicBaseYear();
+    var S = 2;                          // 高精細にするための倍率
+    var pad = 24, labelW = 150, colW = 120, headH = 62, countH = 56, rowH = 92;
+    var gridW = labelW + years.length * colW;
+    var gridH = headH + countH + children.length * rowH;
+    var titleH = 74;
+    var lineH = 24;
+    var listH = 36 + children.length * lineH + 54;
+    var W = pad * 2 + Math.max(gridW, 640);
+    var H = pad + titleH + gridH + listH + pad;
+
+    var cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    var ctx = cv.getContext('2d');
+    ctx.scale(S, S);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+
+    // 見出し
+    var d = new Date();
+    text(ctx, '多子世帯支援 利用可能期間の試算（きょうだい全員の年度別）', pad, pad + 16, 20, '#1a5fa8', 800);
+    text(ctx, '作成日：' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日　／　扶養している子：' + children.length +
+         '人　／　○＝制度利用可能　×＝在学中だが制度対象外', pad, pad + 48, 12.5, '#5a6e82', 600);
+
+    var gx = pad, gy = pad + titleH;
+    // 角
+    ctx.fillStyle = '#e8f5e9'; ctx.fillRect(gx, gy, labelW, headH);
+    text(ctx, 'きょうだい / 年度', gx + 10, gy + headH / 2, 13, '#25643b', 900);
+
+    // 年度の見出し
+    years.forEach(function(y, i){
+      var x = gx + labelW + i * colW;
+      var before = y < SUPPORT_START_YEAR;
+      ctx.fillStyle = before ? '#eef1f5' : '#e8f5e9'; ctx.fillRect(x, gy, colW, headH);
+      text(ctx, y + '年度', x + colW / 2, gy + 20, 14, before ? '#64748b' : '#25643b', 900, 'center');
+      text(ctx, warekiYear(y) + '年度', x + colW / 2, gy + 38, 11, before ? '#64748b' : '#5f7d68', 700, 'center');
+      if(before) text(ctx, '制度開始前', x + colW / 2, gy + 53, 10, '#a85b12', 700, 'center');
+      if(y === nowYear) pill(ctx, x + colW / 2, gy + 53, 42, 15, '現在', '#a5d6a7', '#25643b', '#ffffff');
+    });
+
+    // 判定時の子どもの人数
+    var cy = gy + headH;
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(gx, cy, labelW, countH);
+    text(ctx, '判定時の子どもの人数', gx + 10, cy + countH / 2, 12, '#334155', 900);
+    calc.forEach(function(info, i){
+      var x = gx + labelW + i * colW;
+      var before = info.academicYear < SUPPORT_START_YEAR;
+      [[info.springCount, info.springMulti, '前期'], [info.fallCount, info.fallMulti, '後期']].forEach(function(h, k){
+        var hx = x + k * colW / 2;
+        var multi = !before && h[1];
+        ctx.fillStyle = before ? '#eef1f5' : (multi ? '#ecfdf3' : '#f8fafc'); ctx.fillRect(hx, cy, colW / 2, countH);
+        text(ctx, h[2], hx + colW / 4, cy + 16, 10.5, '#64748b', 900, 'center');
+        pill(ctx, hx + colW / 4, cy + 36, 44, 20, h[0] + '人', multi ? '#16a34a' : '#cbd5e1', multi ? '#ffffff' : '#334155', multi ? '#16a34a' : '#ffffff');
+      });
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + colW / 2, cy); ctx.lineTo(x + colW / 2, cy + countH); ctx.stroke(); ctx.restore();
+    });
+
+    // きょうだいの行
+    children.forEach(function(child, ci){
+      var ry = gy + headH + countH + ci * rowH;
+      ctx.fillStyle = '#fffdfd'; ctx.fillRect(gx, ry, labelW, rowH);
+      text(ctx, (ci + 1) + '子', gx + 10, ry + 30, 15, '#334155', 900);
+      text(ctx, fitText(ctx, child.entryYear + '年4月', labelW - 16, 11, 700), gx + 10, ry + 52, 11, '#64748b', 700);
+      text(ctx, fitText(ctx, child.info ? child.info.label : '', labelW - 16, 11, 700), gx + 10, ry + 68, 11, '#64748b', 700);
+
+      years.forEach(function(y, i){
+        var x = gx + labelW + i * colW;
+        var info = calc[i];
+        var hit = applicableInfo(child, y, info);
+        var stage = stageLabel(child, y);
+        var dep = isDependent(child, y);
+        var inSchool = isEnrolledInEligibleSchool(child, y);
+        var preEntry = child.entryYear ? (y < child.entryYear) : false;
+        var after = (stage === '卒業後');
+        var before = y < SUPPORT_START_YEAR;
+        ctx.fillStyle = before ? '#fbfcfd' : '#ffffff'; ctx.fillRect(x, ry, colW, rowH);
+        var halfH = rowH - 40;
+        [[hit.spring, '前期'], [hit.fall, '後期']].forEach(function(h, k){
+          var hx = x + k * colW / 2;
+          var isHit = !after && h[0];
+          if(preEntry) stripes(ctx, hx, ry, colW / 2, halfH, 'rgba(107,114,128,.10)', 'rgba(107,114,128,.02)', -1);
+          if(isHit) stripes(ctx, hx, ry, colW / 2, halfH, 'rgba(220,38,38,.26)', 'rgba(220,38,38,.06)', 1);
+          if(!after) text(ctx, h[1], hx + colW / 4, ry + 12, 10.5, '#334155', 900, 'center');
+          if(isHit) text(ctx, '○', hx + colW / 4, ry + 34, 28, '#b91c1c', 900, 'center');
+          else if(!after && inSchool) text(ctx, '×', hx + colW / 4, ry + 34, 22, '#2563eb', 900, 'center');
+        });
+        if(!after){
+          ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x + colW / 2, ry); ctx.lineTo(x + colW / 2, ry + halfH); ctx.stroke(); ctx.restore();
+        }
+        if(after) pill(ctx, x + colW / 2, ry + halfH + 8, colW - 14, 22, stage, '#93c5fd', '#2563eb', '#ffffff', 2);
+        else pill(ctx, x + colW / 2, ry + halfH + 8, colW - 14, 22, stage, '#fecdd3', '#334155', '#ffffff', 1);
+        text(ctx, dep ? '扶養中' : '扶養外', x + colW / 2, ry + rowH - 11, 11, dep ? '#16a34a' : '#64748b', 900, 'center');
+      });
+    });
+
+    // 罫線
+    ctx.strokeStyle = '#d6dbe4'; ctx.lineWidth = 1;
+    for(var i = 0; i <= years.length; i++){
+      var lx = gx + labelW + i * colW + .5;
+      ctx.beginPath(); ctx.moveTo(lx, gy); ctx.lineTo(lx, gy + gridH); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(gx + .5, gy); ctx.lineTo(gx + .5, gy + gridH); ctx.stroke();
+    var hy = [gy, gy + headH, gy + headH + countH];
+    children.forEach(function(_, ci){ hy.push(gy + headH + countH + (ci + 1) * rowH); });
+    hy.forEach(function(yy){ ctx.beginPath(); ctx.moveTo(gx, yy + .5); ctx.lineTo(gx + gridW, yy + .5); ctx.stroke(); });
+    // 現在の年度の縦線
+    var ni = years.indexOf(nowYear);
+    if(ni >= 0){
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(gx + labelW + ni * colW, gy, 3, gridH);
+    }
+
+    // お子さまごとの利用できる時期
+    var ly = gy + gridH + 30;
+    text(ctx, 'お子さまごとの利用できる時期', pad, ly, 14, '#1a5fa8', 800);
+    children.forEach(function(c, ci){
+      text(ctx, fitText(ctx, childSummaryLine(c, ci, model), W - pad * 2, 12.5, 600), pad, ly + 28 + ci * lineH, 12.5, '#1b2a3b', 600);
+    });
+    var ny = ly + 28 + children.length * lineH + 10;
+    text(ctx, '※前期は2年前、後期は1年前の12月31日時点で扶養している子の人数で判定した簡易試算です。', pad, ny, 11, '#5a6e82', 500);
+    text(ctx, '　最終的な結果は在学校を通じて日本学生支援機構（JASSO）から通知されます。多子世帯支援制度 利用可能期間シミュレーター', pad, ny + 18, 11, '#5a6e82', 500);
+    return cv;
+  }
+
+  function saveImage(blob, name){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function shareImage(){
+    var children = getChildren();
+    if(!isComplete()){ showToast('⚠ 先に①で、きょうだい全員の年度と進路を入力してください'); return; }
+    var cv = drawResultImage(children);
+    var d = new Date();
+    var name = '多子世帯_利用可能期間_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.png';
+    cv.toBlob(function(blob){
+      if(!blob){ showToast('⚠ 画像を作れませんでした'); return; }
+      var file = null;
+      try { file = new File([blob], name, {type: 'image/png'}); } catch(e){ file = null; }
+      if(file && navigator.canShare && navigator.canShare({files: [file]}) && navigator.share){
+        navigator.share({files: [file], title: '多子世帯支援 利用可能期間の試算', text: '多子世帯支援 利用可能期間の試算'})
+          .catch(function(err){
+            if(err && err.name === 'AbortError') return;   // 共有をやめた場合は何もしない
+            saveImage(blob, name);
+            showToast('画像を保存しました。LINEのトークで画像を選んで送ってください', true);
+          });
+      }else{
+        saveImage(blob, name);
+        showToast('画像を保存しました。LINEのトークで画像を選んで送ってください', true);
+      }
+    }, 'image/png');
+  }
+
+  function setView(v){
+    if(v === 'all'){ viewMode = 'all'; }
+    else { viewMode = 'single'; viewIndex = Number(v) || 0; }
+    renderResult();
+  }
+
+  /* ======================================================================
+     印刷（統合版の buildPrintGanttPage と PDF③ の最後のページに合わせた）
+     ====================================================================== */
+  function stampText(d){
+    function p(n){ return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function buildPrintSheet(){
+    var host = $('print-sheet');
+    var children = getChildren();
+    var cond = '<div class="pcond">多子世帯支援制度 利用可能期間シミュレーター　／　作成日時：' + stampText(new Date()) + '</div>';
+    if(!isComplete()){
+      host.innerHTML = '<div class="psheet"><div class="ptitle">きょうだい全員の支援期間（年度別）</div>' + cond +
+        '<div class="plead">きょうだいの入力が終わっていないため、結果は出ていません。画面の ① で入力を終えてから印刷してください。</div></div>';
+      return;
+    }
+    var total = yearCount(children);
+    var pages = Math.ceil(total / PRINT_YEARS_PER_PAGE);
+    var h = '';
+    for(var i = 0; i < pages; i++){
+      var from = i * PRINT_YEARS_PER_PAGE;
+      var count = Math.min(PRINT_YEARS_PER_PAGE, total - from);
+      var label = (pages > 1) ? '（' + (i + 1) + '/' + pages + '）' : '';
+      h += '<div class="psheet' + (i > 0 ? ' psheet-p2' : '') + '">' +
+             '<div class="ptitle">きょうだい全員の支援期間（年度別）' + label + '</div>' + cond +
+             '<div class="pcond">扶養している子 ' + children.length + '人</div>' +
+             buildGanttHTML(children, {forPrint: true, from: from, count: count, noLegend: i !== pages - 1}) +
+             (i === pages - 1 ? '<div class="pfoot">前期は2年前、後期は1年前の12月31日時点で扶養している子の人数で判定しています。<br>' +
+               '制度改正や個別の事情により、実際の判定と異なる場合があります。</div>' : '') +
+           '</div>';
+    }
+    h += '<div class="psheet psheet-p2"><div class="ptitle">入力したきょうだいの内容</div>' + cond +
+         '<div class="pcond">扶養している子 ' + children.length + '人</div>' +
+         kidsTableHTML(children) +
+         '<div class="plead" style="margin-top:12px">お子さまごとの利用できる時期</div>' +
+         periodTableHTML(children) +
+         '<div class="plead" style="margin-top:12px">この用紙について</div>' +
+         '<div class="pnote">・この用紙は、ご本人が入力したきょうだいの進学・就職の予定から、多子世帯の支援を使える期間を計算したものです。日本学生支援機構（JASSO）の判定ではありません。<br>' +
+         '・多子世帯の支援（所得制限のない授業料等減免の満額）は' + SUPPORT_START_YEAR + '年度から始まった制度です。<br>' +
+         '・給付型奨学金・授業料等減免の区分や金額は、この用紙には載せていません。</div>' +
+         '<div class="pfoot">Copyright © MANABI SEED All Rights Reserved.<br>制度改正や個別の事情により実際の判定と異なる場合があります。最終的な結果は在学校を通じて日本学生支援機構より通知されます。</div>' +
+         '</div>';
+    host.innerHTML = h;
+  }
+  function doPrint(){
+    buildPrintSheet();
+    window.print();
+  }
+
+  /* ======================================================================
+     初期化
+     ====================================================================== */
+  function init(){
+    var base = getAcademicBaseYear();
+    $('year-badge').textContent = '現在の年度：' + base + '年度（' + warekiYear(base) + '年度）';
+    var draft = loadDraft();
+    if(draft && hasAnyInput(draft.kids)){
+      applyDraft(draft);
+      showDraftBox(draft.savedAt);
+    }else{
+      for(var i = 0; i < MIN_CHILDREN; i++) addChild();
+    }
+    draftReady = true;
+    refreshCards();
+    window.addEventListener('beforeprint', buildPrintSheet);   // ブラウザのメニューから印刷した場合も同じ中身にする
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  return {
+    goStep: goStep,
+    goResult: goResult,
+    addChild: addChild,
+    setView: setView,
+    shareImage: shareImage,
+    shareText: shareText,
+    clearDraft: clearDraft,
+    print: doPrint,
+    /* テスト・確認用（画面からは使わない） */
+    _internal: {
+      PATHS: PATHS, SUPPORT_START_YEAR: SUPPORT_START_YEAR,
+      depEndYear: depEndYear, isDependent: isDependent, applicableInfo: applicableInfo,
+      buildSimulationModel: buildSimulationModel, usableTerms: usableTerms, getChildren: getChildren,
+      buildPrintSheet: buildPrintSheet, buildShareText: buildShareText, drawResultImage: drawResultImage
+    }
+  };
+})();
+</script>
+</body>
+</html>
